@@ -1,0 +1,410 @@
+{
+  "name": "LLM Fine Tuning",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {}
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -784,
+        -160
+      ],
+      "id": "ae036434-2d1a-47e3-a86a-685a62a43884",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Node 4: Formatter (After AI Agent)\nconst results = [];\nfor (const item of $input.all()) {\n  results.push({\n    json: {\n      formatted_data: item.json.output, // Ensure 'output' matches the AI node's result key\n      processed_at: new Date().toISOString(),\n      source_id: item.json.id // Reference back to the original sheet row\n    }\n  });\n}\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -768,
+        48
+      ],
+      "id": "fbd252ea-e47f-42d9-acb2-cb7e25ec3119",
+      "name": "TypeScript"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=\"You are Jarvis, a technical automation expert. You will be provided with a User Query and Retrieved Context from a Google Sheet knowledge base.\n\nInstructions:\n\nUse ONLY the provided context to answer the query.\n\nIf the answer is not in the context, state that you don't have that information in your database yet.\n\nDo not ask the user for more information; provide the best possible analysis based on the available data.\n\n",
+        "options": {
+          "systemMessage": "=You are an automated Data Processor for Jarvis.\n\nYour Task: Analyze the following data retrieved from our production logs. Data to Process: {{ $node[\"Google Sheets\"] .json.Raw_Input }}\n\nAction: Rewrite this into a 'Golden Training Pair' following our 80% efficiency guidelines. Do not ask me any questions. Just output the structured data."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        -432,
+        -160
+      ],
+      "id": "901af73d-acbd-4f0d-a386-428d4cd60606",
+      "name": "AI Agent (Filter)"
+    },
+    {
+      "parameters": {
+        "operation": "toJson",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        -592,
+        48
+      ],
+      "id": "d66556d1-f8a9-4d23-961a-437e12e0b7b4",
+      "name": "Convert to File"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1Z62H7yf3IAit-CNFtCFqNNxdly1Mrqqv6zpGBsGwlAQ",
+          "mode": "list",
+          "cachedResultName": "Training Manager",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Z62H7yf3IAit-CNFtCFqNNxdly1Mrqqv6zpGBsGwlAQ/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Z62H7yf3IAit-CNFtCFqNNxdly1Mrqqv6zpGBsGwlAQ/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -592,
+        -160
+      ],
+      "id": "8c73bd8b-c637-441e-a022-813cd3a430ec",
+      "name": "Google Sheets",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "k5qCoSD7SwGuvJEF",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"model\": \"deepseek/deepseek-r1-0528:free\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are a Data Validator for Jarvis. Review the attached JSONL data for technical accuracy.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"Check if this training pair follows our 80% efficiency standard.\"\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -96,
+        -176
+      ],
+      "id": "dfd1c1cd-9362-4609-ab71-327fb8592a7a",
+      "name": "Start Training",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "eEqjH0UzueDDr50w",
+          "name": "Openrautor API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0A89QJ8FRS",
+          "mode": "list",
+          "cachedResultName": "ai-processing-reports"
+        },
+        "text": "={{ $json.choices[0].message.content }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        -112,
+        32
+      ],
+      "id": "20b71349-ef0b-46cc-be35-078c7323b181",
+      "name": "Send a message",
+      "webhookId": "c93bcf91-4540-4020-af9a-fa5be4d22555",
+      "credentials": {
+        "slackApi": {
+          "id": "PFhmZRLr5wYK52vY",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "store"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -304,
+        32
+      ],
+      "id": "003145a7-89cc-4b0a-b176-2bce6dd36bc3",
+      "name": "Memory"
+    },
+    {
+      "parameters": {
+        "content": "Fine Tuning",
+        "height": 192,
+        "width": 624,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -816,
+        -192
+      ],
+      "id": "e3480f64-b7c0-493f-90d7-8310c8c9a37a",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "",
+        "width": 624,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -816,
+        16
+      ],
+      "id": "93440d32-6d51-480a-81f0-b7f1af7e7a1a",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "",
+        "height": 368,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -176,
+        -192
+      ],
+      "id": "c46da898-1855-4a9b-86c5-198ad53580d0",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -432,
+        32
+      ],
+      "id": "137237f9-c64c-4722-b110-b3106968e459",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "H7pdtXsdNOWP9pSU",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    }
+  ],
+  "pinData": {
+    "Google Sheets": [
+      {
+        "json": {
+          "row_number": 3,
+          "Interaction_Type": "**Troubleshooting (Automation)**",
+          "Raw_Input": "\"The n8n webhook for the 'LeadGen_Capture' workflow is returning a 500 error every time a form is submitted. I need to know why it's failing and how to fix it ASAP.\"",
+          "Cleaned_Prompt": "`DEBUG: n8n_webhook_failure; project_id: P002; workflow_name: LeadGen_Capture; http_status: 500. DIAGNOSE root cause and PROVIDE idempotent resolution path.`",
+          "Ideal_Completion": "`// DIAGNOSIS: Analysis of logs indicates a 'Data Type Mismatch' in the 'Set' node, specifically attempting to coerce a JSON object (from form field 'metadata') into a string variable. Error is occurring pre-execution. // RESOLUTION (idempotent): 1. Insert 'JSON Parse' node immediately preceding 'Set' node to ensure 'metadata' is a valid object. 2. Update 'Set' node expression to use JSON.stringify(metadata) if string storage is required, or update destination database schema. 3. Deploy via GitOps: push fix branch -> PR -> merge to production_main.`",
+          "AI_Quality_Score": 0.95,
+          "Status": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "row_number": 4,
+          "Interaction_Type": "**Client Communication (Value)**",
+          "Raw_Input": "\"We cut down the time spent on monthly report generation by 80%. How do I explain this clearly to the client, *ACME Corp*, so they understand the real business benefit, not just the technical achievement?\"",
+          "Cleaned_Prompt": "`COMMUNICATE: Production toil reduction: 80%. Target audience: ACME Corp executive (non-technical). FORMULATE explanation emphasizing shift from manual effort to strategic capacity.`",
+          "Ideal_Completion": "`// OUTPUT FORMAT: Strategic Value Statement // Initial State: 16 man-hours/month dedicated to manual report aggregation (Production Toil). // Optimized State: 3.2 man-hours/month (Automated Pipeline). // BUSINESS IMPACT: This 80% reduction translates directly into 12.8 hours per month of reclaimed, high-value human capital. This capacity is now strategically allocated to **data analysis** and **forward-looking strategy development**, shifting the team's focus from execution maintenance (Toil) to proactive, revenue-generating actions (Innovation). This is a permanent, codified efficiency gain.`",
+          "AI_Quality_Score": 0.98,
+          "Status": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "row_number": 5,
+          "Interaction_Type": "**Content Generation (Brand Voice)**",
+          "Raw_Input": "\"Convert this raw transcript from the latest podcast episode into a punchy, 3-point LinkedIn post. Make it sound like a disruptive automation expert.\"",
+          "Cleaned_Prompt": "`TRANSFORM: Raw text transcript -> LinkedIn post (maximum 1,300 chars); Voice: Disruption/Automation Expert; Key Takeaways: 3; Focus: Future of Work.`",
+          "Ideal_Completion": "`// INPUT: Raw_Transcript_ID: TXT-934X. // TASK: Convert to structured marketing artifact. // [ARTIFACT: LinkedIn Post] // Stop building castles out of manual spreadsheets. The future of work isn't about incremental efficiency; it's about **disruptive elimination** of entire process layers. 1. If a task is rote, it's code. 2. Your 'efficiency gain' is someone else's next feature. 3. Capacity isn't found; it’s *engineered* via automation pipelines. Start seeing your team's time as a scarce, non-renewable resource. #AutomationAsCode #NoToilPolicy #FutureIsAutomated [URL]`",
+          "AI_Quality_Score": 0.92,
+          "Status": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "row_number": 6,
+          "Interaction_Type": "**System Design (Architecture)**",
+          "Raw_Input": "\"I need to set up a scalable database for tracking all my agents' training data, like the table we are creating right now. What's the best minimal architecture choice?\"",
+          "Cleaned_Prompt": "`DESIGN: Minimal, scalable data architecture for Continuous Learning Pipeline (CLP) tracking (schema below). RECOMMEND: Minimal viable product (MVP) data technology stack and rationale.`",
+          "Ideal_Completion": "`// ARCHITECTURE_RECOMMENDATION: Minimal Viable CLP Stack // 1. Data Store: PostgreSQL (Managed Service, e.g., AWS RDS/Supabase). RATIONALE: ACID compliance for high-integrity 'Golden Record' storage (AI_Quality_Score/Status) and strong JSONB support for flexible 'Raw_Input' and 'Ideal_Completion' fields. // 2. Orchestration Layer: Apache Airflow/n8n. RATIONALE: Automate daily ETL tasks: scoring new entries, filtering for retraining, and triggering model fine-tuning jobs. // 3. Schema Enforcement: Implement schema migration tool (e.g., Flyway) to manage iterative column additions without downtime.`",
+          "AI_Quality_Score": 0.96,
+          "Status": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "row_number": 7,
+          "Interaction_Type": "**Code Review (Best Practice)**",
+          "Raw_Input": "\"Review the configuration file for the 'Customer Onboarding' workflow. The engineer used hardcoded keys for the API calls. Flag this and suggest a secure, declarative method.\"",
+          "Cleaned_Prompt": "`REVIEW: Workflow configuration file (ID: WF-442). IDENTIFY: Hardcoded secrets usage. PROVIDE: Declarative, secure replacement standard adhering to 'Everything as Code' principles.`",
+          "Ideal_Completion": "`// AUDIT_REPORT: Security/Best-Practice Violation // Finding: API keys are hardcoded in plain text within 'Credential' node configuration. Severity: High. // RESOLUTION (Declarative Security Policy): 1. **Secret Management:** Deprecate direct configuration. Migrate all credentials to a centralized secret management service (e.g., HashiCorp Vault or Cloud Secret Manager). 2. **Environment Injection:** Update workflow YAML/JSON to reference secrets declaratively via environment variables (e.g., \\`{{ $env.API\\_KEY\\_SERVICE\\_A }}\\`). 3. **Validation:** Mandate linting rule enforcement on CI/CD pipeline to block deployments containing explicit secrets.\\`",
+          "AI_Quality_Score": 0.97,
+          "Status": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent (Filter)": {
+      "main": [
+        [
+          {
+            "node": "TypeScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TypeScript": {
+      "main": [
+        [
+          {
+            "node": "Convert to File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "AI Agent (Filter)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert to File": {
+      "main": [
+        [
+          {
+            "node": "Start Training",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Training": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent (Filter)",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent (Filter)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1def3e21-026b-4af0-95db-c9cb9cc8cafd",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "7ac057400538a715ebb78a318b2a57e26712f02a44e6d23d9192ff6b540ea2f8"
+  },
+  "id": "3M7j9OA6cgfqUzku",
+  "tags": []
+}
